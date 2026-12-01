@@ -438,10 +438,11 @@ install_service() {
 	cat "$PLUGINS/tmux-restore/systemd/$SAVE_UNIT.timer" > "$dir/$SAVE_UNIT.timer"
 	# continuum's tmux.service (@continuum-boot) saves again as it stops. At shutdown that save can
 	# delete the one above and leave nothing to restore, so it goes through scripts/stop-save.sh,
-	# which saves only when the unit is stopped by hand. Not for a tmux.service of your own.
+	# which saves only when the unit is stopped by hand. Not for a tmux.service of your own. A
+	# server already gone (you ran tmux kill-server) leaves nothing to stop, which isn't a failure.
 	if ! [ -e "$dir/tmux.service" ] || grep -q '^Description=tmux default session (detached)$' "$dir/tmux.service"; then
 		mkdir -p "$dir/tmux.service.d"
-		printf '[Service]\nExecStop=\nExecStop=-"%s" "%s"\nExecStop="%s" kill-server\n' \
+		printf '[Service]\nExecStop=\nExecStop=-"%s" "%s"\nExecStop=-"%s" kill-server\n' \
 			"$PLUGINS/tmux-restore/scripts/stop-save.sh" "$(command -v tmux)" "$(command -v tmux)" > "$dir/$STOP_DROPIN"
 	fi
 	systemctl --user daemon-reload
