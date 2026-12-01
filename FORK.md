@@ -25,6 +25,7 @@ agent can follow it step by step.
 | The shutdown-save unit (`tmux-restore.service`) stops restarting after 5 failures in 5 minutes | With `Restart=on-failure` and no limit, a unit that kept failing restarted for days without anyone noticing; a failed unit can be watched | Not proposed yet |
 | The save folder is made 700 before the first save, and the saves 600 after every save | Every pane's command line and screen were readable by others until the hook first ran, and the files always | Not proposed yet |
 | `tmux.service` (`@continuum-boot`) saves as it stops only when you stop it yourself: a drop-in points its save at `scripts/stop-save.sh` | At shutdown that save came once the server was gone: empty, and in the same second as the save before shutdown it deleted that one. `last` pointed at nothing and nothing was restored | Fork only (the boot unit is continuum's, turned on by this fork) |
+| `tmux.service` doesn't fail when its server is already gone (`tmux kill-server` run by hand) | Its stop step exited 1 with "no server running", which left the unit failed and set off monitoring for a normal action | Fork only |
 | tmux starts at boot on Linux (`@continuum-boot`), and `--uninstall` turns that off again | After a power cut everything comes back with nobody logging in | Fork only |
 | The installer installs this fork, can pin a ref (`TMUX_RESTORE_REF`), and doesn't install sqlite3 | One version on every machine; sqlite3 (opencode only) needed root | Fork only |
 
@@ -32,7 +33,7 @@ agent can follow it step by step.
 
 | Tag | Upstream base | Notes |
 |---|---|---|
-| `fork.15` | `94c8488` | Flags tmux-restore doesn't know keep their value before `--` (Claude Code's `--channels`); without `--`, Claude Code comes back typed |
+| `fork.15` | `94c8488` | Flags tmux-restore doesn't know keep their value before `--` (Claude Code's `--channels`); without `--`, Claude Code comes back typed; `tmux.service` no longer fails after a manual `tmux kill-server` |
 | `fork.14` | `94c8488` | macOS: a save run from inside a Claude Code finds it; the shutdown-save unit stops retrying after 5 failures in 5 minutes |
 | `fork.13` | `94c8488` | macOS: start times read in any language, Claude Code's registry checked by them; the tests pass on a real Mac (macOS 27, Apple silicon) |
 | `fork.12` | `94c8488` | fixes from a security review: session and window names safe for the shell, conversation ids checked and quoted, saves readable by you only |
