@@ -111,11 +111,33 @@ plain() {
 	fi
 }
 
+# unsure AGENT PID: NEW (a command that reopens PID's conversation) is to run by itself, unless a
+# flag tmux-restore doesn't know may have taken the initial prompt as its value (see flags_unsure
+# in scripts/lib.sh): then it's typed and waits for Enter, with zsh, or not run, with other
+# shells. UNSURE_FLAG gets that flag, for the log.
+unsure() {
+	UNSURE_FLAG=""
+	if proc_args "$2" 2> /dev/null && UNSURE_FLAG=$(flags_unsure "$1" "${ARGV[@]}") && [[ -n $UNSURE_FLAG ]]; then
+		[[ -n $ZSH ]] && NEW="$MARK$(prefill "$NEW")"
+	else
+		NEW="$MARK$NEW"
+	fi
+}
+
+# log_typed PANE FLAG: note once in the log why PANE's command comes back typed, not run.
+log_typed() {
+	local log=${XDG_STATE_HOME:-$HOME/.local/state}/tmux-restore/typed.log
+	grep -qF $'\t'"$1"$'\t'"$2 " "$log" 2> /dev/null && return 0
+	mkdir -p "${log%/*}" &&
+		printf '%s\t%s\t%s may have taken the initial prompt as its value, so the command is typed, not run\n' \
+			"$(date '+%Y-%m-%d %H:%M:%S')" "$1" "$2" >> "$log"
+}
+
 # rewrite PANE_PID CMD: set NEW to the command to save for the pane, and KEY to what it reopens
 # when that was worked out by a heuristic (a conversation, or "the latest in this directory").
 rewrite() {
 	local pane_pid=$1 cmd=$2 pid agent id
-	NEW="" KEY=""
+	NEW="" KEY="" UNSURE_FLAG=""
 	if [[ -n $pane_pid ]]; then
 		for pid in "$pane_pid" $(proc_children "$pane_pid"); do
 			for agent in "${AGENTS[@]}"; do
@@ -128,7 +150,8 @@ rewrite() {
 				fi
 				if id=$("${agent}_session" "$pid" 2> /dev/null) && [[ -n $id ]] &&
 					NEW=$("${agent}_resume" "$pid" "$id" 2> /dev/null) && [[ -n $NEW ]]; then
-					NEW="$MARK$(scope_prefix "$pid")$NEW"
+					NEW="$(scope_prefix "$pid")$NEW"
+					unsure "$agent" "$pid"
 					# An exact adapter's id is real even when two panes share it (one conversation open
 					# twice); only a guess can collide.
 					local exact=${agent}_exact
@@ -137,7 +160,8 @@ rewrite() {
 				fi
 				if declare -F "${agent}_continue" > /dev/null &&
 					NEW=$("${agent}_continue" "$pid" 2> /dev/null) && [[ -n $NEW ]]; then
-					NEW="$MARK$(scope_prefix "$pid")$NEW"
+					NEW="$(scope_prefix "$pid")$NEW"
+					unsure "$agent" "$pid"
 					KEY="$agent:latest:$(proc_cwd "$pid")"
 					return
 				fi
@@ -247,6 +271,7 @@ main() {
 		target="${fields[1]}:${fields[2]}.${fields[5]}"
 		targets[i]=$target
 		rewrite "${pane_pids[$target]:-}" "${cmds[i]}"
+		[[ -n $UNSURE_FLAG ]] && log_typed "$target" "$UNSURE_FLAG"
 		# still waiting for its shell (its startup asked something nobody has answered yet): what
 		# runs there now is that startup, so keep the command the restore is waiting to type
 		if [[ -n ${pendings[$target]:-} ]]; then

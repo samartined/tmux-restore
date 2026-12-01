@@ -368,6 +368,24 @@ SHELL_PATH=/bin/bash run
 check "venv (bash): idle shell"                "$A"                                                "${GOT[4]}"
 check "venv (bash): command left unchanged"    "claude --model opus"                               "${GOT[1]}"
 
+# --- a flag tmux-restore doesn't know (bastion, 2026-12-01: --channels lost its value) ---------
+# Before --, its words are its value. Without --, a word after it may be the initial prompt, which
+# mustn't be sent again: the command comes back typed, not run, and the log says why.
+reset
+mkproc 100 1 /w 10 /usr/bin/zsh; mkproc 101 100 /w 5000 claude --new-flag plugin:x -- 'a prompt'; claude_registry 101 $S1 5000
+mkproc 200 1 /w 10 /usr/bin/zsh; mkproc 201 200 /w 5100 claude --model opus --new-flag 'a prompt'; claude_registry 201 $S2 5100
+pane 0 100 "claude --new-flag plugin:x -- a prompt"; pane 1 200 "claude --model opus --new-flag a prompt"
+export XDG_STATE_HOME=$D/state
+run
+check "unknown flag before --: run, value kept" "TMUX_RESTORE=1 claude --resume $S1 --new-flag plugin:x" "${GOT[0]}"
+check "unknown flag, no --: typed, not run" "TMUX_RESTORE=1 print -rz -- 'claude --resume $S2 --model opus --new-flag a\\ prompt'" "${GOT[1]}"
+check "unknown flag, no --: logged once" "1" "$(grep -c $'\tmain:1.0\t.*--new-flag' "$D/state/tmux-restore/typed.log" 2>/dev/null)"
+run
+check "unknown flag, no --: not logged again" "1" "$(grep -c $'\tmain:1.0\t.*--new-flag' "$D/state/tmux-restore/typed.log" 2>/dev/null)"
+SHELL_PATH=/bin/bash run
+check "unknown flag, no -- (bash): not run" "claude --resume $S2 --model opus --new-flag a\\ prompt" "${GOT[1]}"
+unset XDG_STATE_HOME
+
 # --- your own adapter, and a hook you already had --------------------------------------------
 reset
 mkdir -p "$XDG_CONFIG_HOME/tmux-restore/agents"
