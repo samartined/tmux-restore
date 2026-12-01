@@ -70,8 +70,11 @@ acme_restart() { proc_args "$1" && [[ ${ARGV[0]:-} == serve ]] && printf 'acme s
 acme_exact=1
 
 # For keep_flags: flags that take a value, so a value isn't mistaken for the initial prompt,
-# and flags that pick a conversation, which the resume command replaces.
+# and flags that pick a conversation, which the resume command replaces. With acme_bool_flags
+# (the flags that take nothing), a flag in no list followed by a word, with no -- after it, makes
+# the command come back typed instead of run, since that word may be the prompt.
 acme_value_flags="--model --profile"
+acme_bool_flags="--verbose"
 acme_drop_flags="--continue --resume"
 ```
 

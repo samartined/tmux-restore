@@ -29,7 +29,14 @@ when they follow logs (`-f`, `--follow`, or a group of short flags with `f` in i
 So does anything run with `sudo`, which would ask for a password.
 
 The initial prompt and the flags that pick a conversation (`--continue`, `--resume`, ...) are
-dropped from an agent's command. A rewritten command starts with `TMUX_RESTORE=1 `, and after a
+dropped from an agent's command. To tell the prompt from a flag's value, each adapter lists its
+agent's flags by what they take. A flag in none of those lists (a new one, or one the agent hides
+from `--help`, like Claude Code's `--channels`) keeps the words after it when the command has a
+`--`, since the prompt then comes after the `--`. Without a `--`, those words may be its value
+or the prompt, which mustn't be sent again: for Claude Code, the command comes back typed and
+waiting for Enter (with zsh; with other shells it isn't run), and
+`~/.local/state/tmux-restore/typed.log` says which flag did it. Other agents drop those words, as
+before. A rewritten command starts with `TMUX_RESTORE=1 `, and after a
 restore tmux-restore types it into its pane itself, once the pane's shell is ready (see
 [Typing the commands](#typing-the-commands)). With a shell other than zsh, "anything else" is left
 unchanged, so resurrect doesn't re-run it.

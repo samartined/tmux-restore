@@ -20,6 +20,22 @@ check "variadic then prompt" " --add-dir /a /b --model x"                   "$(k
 check "optional value"       " --debug api"                                 "$(ka --debug api hello)"
 check "-- ends options"      ""                                             "$(ka -- 'prompt')"
 check "no args"              ""                                             "$(ka)"
+# --channels isn't in claude --help, but takes values (bastion, 2026-12-01: saved without them)
+check "--channels kept"      " --channels plugin:telegram@x --model y"      "$(ka --channels plugin:telegram@x --model y -- 'prompt')"
+# a flag no list knows: before --, every word up to the next flag is its value
+check "unknown, before --"   " --new-flag a b --model y"                    "$(ka --new-flag a b --model y -- 'prompt')"
+check "unknown then --"      " --new-flag"                                  "$(ka --new-flag -- 'prompt')"
+# without --, a word after an unknown flag may be its value or the prompt: kept, and flagged
+check "unknown, no --"       " --new-flag word"                             "$(ka --new-flag word)"
+check "known bool, no --"    " --verbose"                                   "$(ka --verbose 'fix the bug')"
+check "unsure: unknown + word"   "--new-flag" "$(flags_unsure claude --new-flag word)"
+check "unsure: not before --"    ""           "$(flags_unsure claude --new-flag word -- 'prompt')"
+check "unsure: unknown, no word" ""           "$(flags_unsure claude --new-flag --model y)"
+check "unsure: known bool"       ""           "$(flags_unsure claude --verbose 'fix the bug')"
+check "unsure: unknown with ="   ""           "$(flags_unsure claude --new-flag=v 'prompt')"
+# an agent with no list of its boolean flags can't tell: as before, the word is dropped
+check "no bool list: dropped"    " --new-flag" "$(keep_flags codex --new-flag word)"
+check "no bool list: not unsure" ""            "$(flags_unsure codex --new-flag word)"
 quoted=$(ka --append-system-prompt "be terse; it's \$fine" --effort max "a prompt"); eval "set -- $quoted"
 check "roundtrip argc" "4" "$#"; check "roundtrip value" "be terse; it's \$fine" "$2"
 pid=$(for p in $(pgrep -x claude); do [[ -e ~/.claude/sessions/$p.json ]] && { echo "$p"; break; }; done)

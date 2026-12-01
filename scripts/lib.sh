@@ -227,15 +227,37 @@ file_mtime() { stat -c %Y "$1" 2> /dev/null || stat -f %m "$1" 2> /dev/null; }
 #   NAME_value_flags     take one value                    --model opus
 #   NAME_variadic_flags  take every following non-flag     --add-dir a b
 #   NAME_optional_flags  take the next word unless a flag  --debug api
+#   NAME_bool_flags      take nothing                      --verbose
 #   NAME_drop_flags      pick or start a conversation; the resume command replaces them
-# so that a flag's value isn't mistaken for the prompt.
+# so that a flag's value isn't mistaken for the prompt. A flag in none of them (agents add flags,
+# and hide some from --help) takes the words after it when a -- follows, since the prompt is
+# then after the --. Without a --, those words may be its value or the prompt: an agent with
+# NAME_bool_flags keeps them, and flags_unsure says so; one without drops them.
 keep_flags() {
+	scan_flags "$@"
+	((${#KEPT[@]})) && printf ' %q' "${KEPT[@]}"
+	return 0
+}
+
+# flags_unsure NAME ARG...: print the first flag in none of NAME's lists that, with no -- after
+# it, is followed by a word that may be its value or the initial prompt. Only for an agent with
+# NAME_bool_flags; otherwise nothing.
+flags_unsure() {
+	scan_flags "$@"
+	[[ -n $UNSURE ]] && printf '%s' "$UNSURE"
+	return 0
+}
+
+# scan_flags NAME ARG...: set KEPT to keep_flags' words and UNSURE to flags_unsure's flag.
+scan_flags() {
 	local name=$1
 	shift
-	local v=${name}_value_flags va=${name}_variadic_flags o=${name}_optional_flags d=${name}_drop_flags
-	local value=" ${!v:-} " variadic=" ${!va:-} " optional=" ${!o:-} " drop=" ${!d:-} "
-	local -a args=("$@") out=() group=()
-	local i=0 arg flag
+	local v=${name}_value_flags va=${name}_variadic_flags o=${name}_optional_flags b=${name}_bool_flags d=${name}_drop_flags
+	local value=" ${!v:-} " variadic=" ${!va:-} " optional=" ${!o:-} " bool=" ${!b:-} " drop=" ${!d:-} "
+	local -a args=("$@") group=()
+	local i=0 arg flag dashdash="" known_bools=${!b+1}
+	KEPT=() UNSURE=""
+	for arg in "$@"; do [[ $arg == -- ]] && dashdash=1; done
 	while (( i < ${#args[@]} )); do
 		arg=${args[i++]}
 		[[ $arg == -- ]] && break
@@ -247,13 +269,16 @@ keep_flags() {
 				(( i < ${#args[@]} )) && group+=("${args[i++]}")
 			elif [[ $variadic == *" $flag "* ]]; then
 				while (( i < ${#args[@]} )) && [[ ${args[i]} != -* ]]; do group+=("${args[i++]}"); done
-			elif [[ $optional == *" $flag "* ]] && (( i < ${#args[@]} )) && [[ ${args[i]} != -* ]]; then
-				group+=("${args[i++]}")
+			elif [[ $optional == *" $flag "* ]]; then
+				(( i < ${#args[@]} )) && [[ ${args[i]} != -* ]] && group+=("${args[i++]}")
+			elif [[ $bool != *" $flag "* && $drop != *" $flag "* ]] &&
+				(( i < ${#args[@]} )) && [[ ${args[i]} != -* ]] && [[ -n $dashdash || -n $known_bools ]]; then
+				[[ -z $dashdash && -z $UNSURE ]] && UNSURE=$flag
+				while (( i < ${#args[@]} )) && [[ ${args[i]} != -* ]]; do group+=("${args[i++]}"); done
 			fi
 		fi
-		[[ $drop == *" $flag "* ]] || out+=("${group[@]}")
+		[[ $drop == *" $flag "* ]] || KEPT+=("${group[@]}")
 	done
-	(( ${#out[@]} )) && printf ' %q' "${out[@]}"
 	return 0
 }
 

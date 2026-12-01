@@ -5,11 +5,13 @@
 # ~/.claude/sessions/<pid>.json together with the process start time, so a recycled pid can't
 # match, and the entry follows /clear: the pane gets the conversation it was actually in.
 
-# Flags that take a value (claude --help, v2.1.316), so a value isn't mistaken for the prompt.
+# Claude Code's flags by what they take (claude --help, v2.1.332), so a value isn't mistaken for
+# the prompt. --channels and --dangerously-load-development-channels aren't in --help.
 # shellcheck disable=SC2034 # the flag lists are read by keep_flags (scripts/lib.sh)
 claude_value_flags="--agent --agents --append-system-prompt --autocompact --debug-file --effort --environment --fallback-model --input-format --json-schema --max-budget-usd --model -n --name --output-format --permission-mode --permission-prompts --plugin-dir --plugin-url --remote-control-session-name-prefix --session-id --setting-sources --settings --system-prompt --system-prompt-snapshot"
-claude_variadic_flags="--add-dir --allowedTools --allowed-tools --betas --disallowedTools --disallowed-tools --file --mcp-config --tools"
+claude_variadic_flags="--add-dir --allowedTools --allowed-tools --betas --channels --dangerously-load-development-channels --disallowedTools --disallowed-tools --file --mcp-config --tools"
 claude_optional_flags="--cloud -d --debug --from-pr --prompt-suggestions --remote-control -r --resume --teleport -w --worktree"
+claude_bool_flags="--allow-dangerously-skip-permissions --ax-screen-reader --bg --background --bare --brief --chrome --dangerously-skip-permissions --desktop --disable-slash-commands --exclude-dynamic-system-prompt-sections --forward-subagent-text -h --help --ide --include-hook-events --include-partial-messages --no-chrome --no-session-persistence -p --print --replay-user-messages --restricted --safe-mode --strict-mcp-config --tmux --verbose -v --version"
 # Flags that pick or start a conversation; replaced by --resume <id>.
 claude_drop_flags="-c --continue -r --resume --session-id --fork-session --from-pr --teleport"
 
