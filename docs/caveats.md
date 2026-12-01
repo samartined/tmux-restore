@@ -27,6 +27,13 @@ there come back as one session.
 **Programs restart; they aren't checkpointed.** An agent gets its conversation back, not a tool
 call or command it was running at the time.
 
+**Flags tmux-restore doesn't know.** An agent's command is saved without its initial prompt, and
+telling the prompt from a flag's value needs to know the flag. Start agents with the prompt
+after `--` (`claude --model opus -- "fix the bug"`) and every flag comes back with its value.
+Without `--`, a Claude Code started with a flag tmux-restore doesn't know, followed by a word,
+comes back typed rather than run (see [how it works](how-it-works.md)); other agents come back
+without that word.
+
 **Agent session files are internal.** Adapters read files the agents don't document. If an agent
 changes them, its panes fall back to "continue the latest conversation in this directory", or to
 a pre-typed command.
