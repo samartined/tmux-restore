@@ -167,3 +167,4 @@ set -g @plugin 'andrewboldi/tmux-restore'
 set -g @plugin 'tmux-plugins/tmux-continuum'   # last: it skips restoring while other plugins load
 set -g @continuum-restore 'on'
 ```
+
