@@ -226,7 +226,8 @@ post-restore-all hook ([`scripts/post-restore.sh`](../scripts/post-restore.sh)) 
 [`scripts/trust-home.sh`](../scripts/trust-home.sh) in the background. For 2 minutes it looks at
 the panes working in `$HOME`; one that shows exactly the trust prompt for `$HOME`, with "No, exit"
 selected, and runs a `claude --resume <id>` (or `--session-id <id>`), gets Down, and once "Yes, I
-trust this folder" is selected, Enter. It reads the screen with line breaks and runs of spaces
+trust this folder" is selected, Enter. With many sessions starting at once the menu can take a
+while to move, so it waits up to 30 seconds for that, and never sends a second Down. It reads the screen with line breaks and runs of spaces
 made one space, since Claude Code wraps its text to the pane's width (80 columns with no client
 attached). Each answer goes in
 `~/.local/state/tmux-restore/trust.log`. A command can be typed after those 2 minutes, once a
