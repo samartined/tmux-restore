@@ -9,12 +9,9 @@ sleep 3
 [ "$(tmux show-option -gqv @continuum-restore)" = on ] || exit 0
 [ -e "$HOME/tmux_no_auto_restore" ] && exit 0 # continuum's "don't restore" file
 
-# Another live tmux server of yours (a socket in the same directory that answers): leave it.
-socket=${TMUX%%,*}
-for other in "$(dirname "$socket")"/*; do
-	[ -S "$other" ] && [ "$other" != "$socket" ] || continue
-	tmux -S "$other" list-sessions > /dev/null 2>&1 && exit 0
-done
+# shellcheck source=scripts/other-server.sh
+. "$(dirname "$0")/other-server.sh"
+other_server && exit 0
 
 restore=$(tmux show-option -gqv @resurrect-restore-script-path)
 [ -x "$restore" ] && exec "$restore"

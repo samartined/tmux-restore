@@ -17,6 +17,7 @@ tests/install-linger.sh     # lingering: on at install, off at uninstall if we t
 tests/install-packages.sh   # on Arch: no partial upgrade, and a clear message if pacman fails
 tests/restore-race.sh       # two restores at once must restore a 29-window save exactly
 tests/login-replay.sh       # a tmuxinator-style login must restore once
+tests/second-server.sh      # a second tmux server neither restores nor saves
 tests/restore-safety-net.sh # if continuum skips its restore by mistake, tmux-restore restores
 tests/restore-lock-release.sh # a finished restore releases its lock
 tests/venv-restore.sh       # a pane's Python venv comes back, with zsh and bash (needs uv or python3)

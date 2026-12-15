@@ -143,7 +143,10 @@ Sign in to the right account before you start tmux.
 
 **One tmux server, on the default socket.** The 5-minute save and the save at shutdown run
 `tmux` outside tmux, so they reach the server on the default socket. A server started with
-`-L`/`-S`, or with `TMUX_TMPDIR` set in your shell only, isn't saved by them.
+`-L`/`-S`, or with `TMUX_TMPDIR` set in your shell only, isn't saved by them. When another server
+is already running, a second one (`tmux -L scratch`) neither restores nor saves, so your agents
+don't open twice. The server on the default socket restores anyway, unless the other one has
+restored already.
 
 **Saving at shutdown has a time limit.** logind waits for the save up to `InhibitDelayMaxSec`:
 5 s by default, 30 s on Ubuntu with unattended-upgrades. A save with 40 panes and long scrollback
