@@ -14,6 +14,20 @@ main() {
 	# Only you can read the saves, from the first one on (scripts/private-saves.sh)
 	"$CURRENT_DIR/scripts/private-saves.sh"
 
+	# tmux-continuum leaves a second server alone too, but it can miss the first one: it looks for
+	# processes named "tmux", and systemd starts /usr/bin/tmux. Restoring here as well would open
+	# every agent's conversation twice, and saving would replace the first server's saves. These
+	# options are this server's own. Only as it starts, like continuum's restore.
+	local started
+	started=$(tmux display-message -p '#{start_time}')
+	[ -n "$started" ] && [ $(($(date +%s) - started)) -le 10 ] || started=""
+	# shellcheck source=scripts/other-server.sh
+	. "$CURRENT_DIR/scripts/other-server.sh"
+	if [ -n "$started" ] && other_server; then
+		tmux set-option -g @continuum-restore off
+		tmux set-option -g @continuum-save-interval 0
+	fi
+
 	default @continuum-restore on        # restore when the tmux server starts
 	default @continuum-save-interval 1   # save every minute
 	default @resurrect-capture-pane-contents on
@@ -50,9 +64,7 @@ main() {
 	current=$(option @resurrect-hook-post-restore-all)
 	[ -n "$current" ] && [ "$current" != "$hook" ] && tmux set-option -g @tmux-restore-next-post-restore-hook "$current"
 	tmux set-option -g @resurrect-hook-post-restore-all "$hook"
-	local started
-	started=$(tmux display-message -p '#{start_time}')
-	[ -n "$started" ] && [ $(($(date +%s) - started)) -le 10 ] && tmux run-shell -b "$CURRENT_DIR/scripts/restore-safety-net.sh"
+	[ -n "$started" ] && tmux run-shell -b "$CURRENT_DIR/scripts/restore-safety-net.sh"
 
 	# Commands the hook writes start with TMUX_RESTORE=1, and after a restore tmux-restore types
 	# them itself, each once its shell is ready (scripts/type-commands.sh). Earlier versions had

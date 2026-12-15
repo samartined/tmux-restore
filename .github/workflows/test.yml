@@ -48,6 +48,7 @@ jobs:
       - run: tests/login-replay.sh
       - run: tests/restore-lock-release.sh bg-hook
       - run: tests/restore-safety-net.sh
+      - run: tests/second-server.sh
       - run: tests/empty-save-restore.sh
       - run: tests/restore-security.sh
       - run: tests/venv-restore.sh
@@ -102,6 +103,8 @@ jobs:
         run: tests/restore-lock-release.sh bg-hook
       - if: success() || failure() # run every check, to see them all
         run: tests/restore-safety-net.sh
+      - if: success() || failure() # run every check, to see them all
+        run: tests/second-server.sh
       - if: success() || failure() # run every check, to see them all
         run: tests/login-replay.sh
       - if: success() || failure() # run every check, to see them all

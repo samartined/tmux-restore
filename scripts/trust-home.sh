@@ -11,7 +11,9 @@
 # Runs with macOS's bash 3.2 too.
 secs=${TMUX_RESTORE_TRUST_SECS:-120}
 log=${XDG_STATE_HOME:-$HOME/.local/state}/tmux-restore/trust.log
+menu_secs=${TMUX_RESTORE_TRUST_MENU_SECS:-30}
 handled=" "
+waiting="" # "PANE TIME" lines: panes sent Down, whose menu hasn't shown Yes selected yet
 end=$((SECONDS + secs))
 
 # flat SCREEN: the screen as one line, every run of spaces and line breaks made one space. Claude
@@ -23,13 +25,16 @@ flat() {
 	printf '%s' "${words[*]}"
 }
 
-# home_prompt SCREEN: SCREEN is the trust prompt for $HOME, with "No, exit" selected
+# home_prompt SCREEN no|yes: SCREEN is the trust prompt for $HOME, with "No, exit" or "Yes, I trust
+# this folder" selected
 home_prompt() {
-	local screen folder
+	local screen folder selected=no
 	screen=$(flat "$1")
 	[[ $screen == *"Accessing workspace: "* && $screen == *"This is your home folder"* ]] || return 1
-	[[ $screen == *"❯ No, exit"* && $screen == *"Yes, I trust this folder"* ]] || return 1
-	[[ $screen != *"❯ Yes, I trust this folder"* ]] || return 1
+	[[ $screen == *"No, exit"* && $screen == *"Yes, I trust this folder"* ]] || return 1
+	[[ $screen == *"❯ Yes, I trust this folder"* ]] && selected=yes
+	[[ $selected == yes || $screen == *"❯ No, exit"* ]] || return 1
+	[[ $selected == "$2" ]] || return 1
 	folder=${screen#*Accessing workspace: } folder=${folder%% *}
 	[[ $folder == "$HOME" ]]
 }
@@ -59,34 +64,48 @@ lately() { [[ $1 =~ ^[0-9]+$ ]] && (($(date +%s) - $1 < secs)); }
 # more: keep watching, after the first 2 minutes while a command was typed lately or one still
 # waits to be typed
 more() {
-	((SECONDS < end)) && return 0
-	local typer typed waiting=""
+	((SECONDS < end)) || [[ -n $waiting ]] && return 0
+	local typer typed untyped=""
 	while IFS='|' read -r typer typed; do
 		lately "$typed" && return 0
-		[[ $typer =~ ^[0-9]+$ ]] && kill -0 "$typer" 2> /dev/null && waiting=1
+		[[ $typer =~ ^[0-9]+$ ]] && kill -0 "$typer" 2> /dev/null && untyped=1
 	done < <(tmux list-panes -a -F '#{@tmux-restore-typer}|#{@tmux-restore-typed}' 2> /dev/null)
-	[[ -n $waiting ]] || return 1
+	[[ -n $untyped ]] || return 1
 	sleep 4 # nothing typed lately: look less often
+}
+
+# confirm: press Enter in the panes whose menu has moved to Yes. With many sessions starting at
+# once, that can take a while. Down is sent only once: a second one could move the menu back.
+confirm() {
+	local pane since screen left=""
+	while read -r pane since; do
+		[[ -n $pane ]] || continue
+		screen=$(tmux capture-pane -p -t "$pane" 2> /dev/null)
+		if home_prompt "$screen" yes; then
+			tmux send-keys -t "$pane" Enter
+			note "$pane" "trusted $HOME (Claude Code's home folder prompt, after a restore)"
+		elif ((SECONDS - since < menu_secs)); then
+			left+="$pane $since"$'\n'
+		elif home_prompt "$screen" no; then
+			note "$pane" "left alone: the prompt's menu didn't move to Yes"
+		fi # else the prompt is gone: you answered it
+	done <<< "$waiting"
+	waiting=$left
 }
 
 while more; do
 	while IFS=$'\t' read -r pane path pid typed; do
 		[[ $path == "$HOME" && $handled != *" $pane "* ]] || continue
 		((SECONDS < end)) || lately "$typed" || continue # after that, only panes typed into lately
-		home_prompt "$(tmux capture-pane -p -t "$pane")" || continue
+		home_prompt "$(tmux capture-pane -p -t "$pane")" no || continue
 		handled+="$pane "
 		if ! exact "$pid"; then
 			note "$pane" "left alone: its claude doesn't reopen a given conversation (--resume)"
 			continue
 		fi
 		tmux send-keys -t "$pane" Down
-		sleep 0.5
-		if [[ $(flat "$(tmux capture-pane -p -t "$pane")") == *"❯ Yes, I trust this folder"* ]]; then
-			tmux send-keys -t "$pane" Enter
-			note "$pane" "trusted $HOME (Claude Code's home folder prompt, after a restore)"
-		else
-			note "$pane" "left alone: the prompt's menu didn't move to Yes"
-		fi
+		waiting+="$pane $SECONDS"$'\n'
 	done < <(tmux list-panes -a -F $'#{pane_id}\t#{pane_current_path}\t#{pane_pid}\t#{@tmux-restore-typed}')
+	[[ -n $waiting ]] && sleep 0.5 && confirm
 	sleep 1
 done
