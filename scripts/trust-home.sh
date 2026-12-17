@@ -32,21 +32,26 @@ flat() {
 # command typed at a restore, Claude Code's own "❯"), and the folder is the last one named, so that
 # an older prompt, still there or put back by the restore, doesn't speak for this one.
 home_prompt() {
-	local screen prompt menu after folder
+	local screen all prompt menu after folder
 	if [[ $2 == yes ]]; then menu="No, exit ❯ Yes, I trust this folder"; else menu="❯ No, exit Yes, I trust this folder"; fi
 	screen=$(flat "$(tmux capture-pane -p -J -t "$1" 2> /dev/null)")
 	[[ $screen == *"$menu"* ]] || return 1
-	prompt=$(flat "$(tmux capture-pane -p -J -S -200 -t "$1" 2> /dev/null)")
-	[[ $prompt == *"Accessing workspace: "* ]] || return 1
-	prompt=${prompt##*Accessing workspace: }
+	if [[ $(tmux display-message -p -t "$1" '#{alternate_on}' 2> /dev/null) == 1 ]]; then
+		prompt=$screen # the history is from before this screen
+	else
+		prompt=$(flat "$(tmux capture-pane -p -J -S -200 -t "$1" 2> /dev/null)")
+	fi
+	all=$prompt
+	prompt=${all##*Accessing workspace: }
 	[[ $prompt == *"This is your home folder"*"$menu"* ]] || return 1
 	after=${prompt##*"$menu"}
 	[[ $after != *"❯"* && $after != *"TMUX_RESTORE=1"* ]] || return 1
-	folder=${prompt%% *}
-	[[ $folder == "$HOME" ]] || return 1
-	# recent versions (seen in 2.1.352) name it below the menu too
-	[[ $after != *" Folder: "* ]] && return 0
-	folder=${after##* Folder: } folder=${folder%% *}
+	# The folder, named at the top and, in recent versions (seen in 2.1.352), below the menu too:
+	# one is enough if the other can't be seen, and neither may name another folder
+	folder=""
+	[[ $prompt != "$all" ]] && folder=${prompt%% *}
+	[[ -z $folder || $folder == "$HOME" ]] || return 1
+	if [[ $after == *" Folder: "* ]]; then folder=${after##* Folder: } folder=${folder%% *}; fi
 	[[ $folder == "$HOME" ]]
 }
 

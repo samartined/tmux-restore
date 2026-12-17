@@ -16,7 +16,7 @@ case "\$cmd" in
 list-panes) if [[ \$* == *@tmux-restore-typer* ]]; then cat "$D/typers" 2> /dev/null; else cat "$D/panes"; fi ;;
 capture-pane) cat "$D/screen\$pane" ;;
 set-option) echo "\$4" > "$D/watcher" ;;
-display-message) echo "session\${4}" ;;
+display-message) [[ \$* == *alternate_on* ]] && echo 0 || echo "session\$pane" ;;
 show-option) [[ \$3 == @tmux-restore-trust-watcher ]] && cat "$D/watcher"; [[ \$3 == @tmux-restore-trust-home ]] && cat "$D/option" 2> /dev/null ;;
 send-keys)
 	echo "\$3 \$4" >> "$D/keys"

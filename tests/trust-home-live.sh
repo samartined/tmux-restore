@@ -8,7 +8,8 @@
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 TMUX_BIN=$(command -v tmux)
-D=$(cd "$(mktemp -d /tmp/th.XXXXXX)" && pwd -P) # short: the folder has to fit in 32 columns
+D=$(mktemp -d /tmp/th.XXXXXX) || exit 1
+D=$(cd "$D" && pwd -P) || exit 1 # short: the folder has to fit in 32 columns
 H=$D/h LOG=$D/state/tmux-restore/trust.log
 mkdir -p "$D/bin" "$D/sock" "$H" "$D/other"
 unset TMUX TMUX_PANE
@@ -82,6 +83,18 @@ check "no folder to read: left alone" "" "$(until_answer nofolder 1)"
 for _ in $(seq 150); do [[ -n $(alive $watcher) ]] || break; sleep 0.1; done
 check "it stops after its time" "" "$(alive $watcher)"
 check "logged: the prompts it didn't answer" "nofolder stale trailer" "$(grep 'left alone' "$LOG" | cut -d' ' -f3 | sort | tr '\n' ' ' | sed 's/ $//')"
+
+# On the alternate screen the history is from before the prompt: only the screen counts there, and
+# the Folder line names the folder. (Claude Code 2.1.352 doesn't draw the prompt there.)
+start 32 20
+pane alt "printf '\\033[?1049h'; '$D/bin/claude' --resume alt '$H' '$H'"
+pane altold "'$D/bin/text' '$H' no; printf '\\033[?1049h'; '$D/bin/claude' --resume altold -"
+sleep 0.5
+check "both on the alternate screen" "1 1" "$("$TMUX_BIN" display -p -t alt '#{alternate_on}') $("$TMUX_BIN" display -p -t altold '#{alternate_on}')"
+watch
+check "alternate screen, folder in the Folder line: answered Yes" "alt yes" "$(until_answer alt)"
+check "alternate screen, only an old prompt names the folder: left alone" "" "$(until_answer altold 20)"
+kill $watcher 2> /dev/null
 
 # One watcher at a time: a new restore's takes over, and a server's doesn't outlive it (pane ids
 # start again in the next server, so it would answer there too)
