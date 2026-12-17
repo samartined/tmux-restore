@@ -22,6 +22,7 @@ agent can follow it step by step.
 | On macOS, process start times are read in English and UTC, and Claude Code's registry counts only when its start time is the process's | ps wrote the date in the user's language, which the parser didn't read: on a Mac in Spanish, say, Codex, Gemini CLI and opencode found no conversation. And without the check, after a reboot an old registry entry could name a new process with the same pid | Not proposed yet |
 | On macOS, the process helpers find the caller's own ancestors too (`pgrep -a`) | macOS's pgrep leaves them out: a save run from inside a Claude Code didn't see that Claude in its pane, and saved it as a typed command | Not proposed yet |
 | An agent flag tmux-restore doesn't know keeps its value when the command has a `--`; without one, Claude Code comes back typed instead of run | Claude Code's `--channels` isn't in `--help`: its value was taken for the initial prompt and dropped, and the restored Claude Code exited with "argument missing" | Not proposed yet |
+| Claude Code's files are looked for where tmux and that Claude say (`CLAUDE_CONFIG_DIR`), not only where the save's own environment does | The saves made outside tmux (the timer, launchd, the shutdown) don't have a variable set in `tmux.conf`: they looked in `~/.claude`, so a conversation came back typed, with no id, or as one it had left with `/clear` | Not proposed yet |
 | A second tmux server (`tmux -L scratch`) neither restores nor saves while another one runs; the default socket's gives way only to one that has restored | tmux-continuum looks for processes named `tmux` and misses `/usr/bin/tmux`, as systemd starts it: every agent's conversation opened twice, and the second server could save over the first one's saves | Not proposed yet |
 | The shutdown-save unit (`tmux-restore.service`) stops restarting after 5 failures in 5 minutes | With `Restart=on-failure` and no limit, a unit that kept failing restarted for days without anyone noticing; a failed unit can be watched | Not proposed yet |
 | The save folder is made 700 before the first save, and the saves 600 after every save | Every pane's command line and screen were readable by others until the hook first ran, and the files always | Not proposed yet |
@@ -34,6 +35,7 @@ agent can follow it step by step.
 
 | Tag | Upstream base | Notes |
 |---|---|---|
+| `fork.17` | `94c8488` | With `CLAUDE_CONFIG_DIR` set in `tmux.conf`, the saves made outside tmux (timer, launchd, shutdown) keep each Claude Code's conversation |
 | `fork.16` | `94c8488` | The home-folder trust prompt is answered even when its menu takes a while to move; a second tmux server doesn't restore or save everything again |
 | `fork.15` | `94c8488` | Flags tmux-restore doesn't know keep their value before `--` (Claude Code's `--channels`); without `--`, Claude Code comes back typed; `tmux.service` no longer fails after a manual `tmux kill-server` |
 | `fork.14` | `94c8488` | macOS: a save run from inside a Claude Code finds it; the shutdown-save unit stops retrying after 5 failures in 5 minutes |

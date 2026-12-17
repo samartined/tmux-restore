@@ -36,9 +36,10 @@ setmtime() { touch -d "@$2" "$1" 2> /dev/null || touch -t "$(date -r "$2" +%Y%m%
 # openfile PID PATH: PID has PATH open
 openfile() { ln -s "$2" "$TMUX_RESTORE_PROC/$1/fd/$(ls "$TMUX_RESTORE_PROC/$1/fd" | wc -l | tr -d ' ')"; }
 
-PANES=() SAVE=() SHELL_PATH=/usr/bin/zsh NEXT_HOOK=""
+PANES=() SAVE=() SHELL_PATH=/usr/bin/zsh NEXT_HOOK="" TMUX_ENV=""
 tmux() {
 	case $1 in
+	show-environment) [[ -n $TMUX_ENV && $TMUX_ENV == "${3:-}="* ]] && echo "$TMUX_ENV" ;;
 	show) case ${3:-} in default-shell) echo "$SHELL_PATH" ;; @tmux-restore-next-hook) echo "$NEXT_HOOK" ;; esac ;;
 	list-panes) [[ $* == *@tmux-restore-pending* ]] || printf '%s\n' "${PANES[@]}" ;; # no command waiting
 	esac
@@ -58,7 +59,7 @@ run() {
 	while IFS=$'\t' read -r w cmd; do GOT[w]=${cmd#:}; done < <(awk -F'\t' '{print $3 "\t" $11}' "$D/save")
 }
 reset() {
-	rm -rf "$TMUX_RESTORE_PROC" "$CLAUDE_CONFIG_DIR" "$XDG_CONFIG_HOME" "$D/data" "$D/pi"
+	rm -rf "$TMUX_RESTORE_PROC" "$CLAUDE_CONFIG_DIR" "$XDG_CONFIG_HOME" "$D/data" "$D/pi" "${D:?}/home" "$D/elsewhere"
 	mkdir -p "$TMUX_RESTORE_PROC"
 	echo "btime 1700000000" > "$TMUX_RESTORE_PROC/stat" # so START 5000 (50 s) = 1700000050
 	PANES=() SAVE=()
@@ -127,6 +128,36 @@ mkproc 100 1 /w/a 10 /usr/bin/zsh; mkproc 101 100 /w/a 5000 claude -c --model op
 pane 0 100 "claude -c --model opus"
 run
 check "claude without a registry: --continue" "TMUX_RESTORE=1 claude --continue --model opus" "${GOT[0]}"
+
+reset # Claude Code's files elsewhere (CLAUDE_CONFIG_DIR), saved from outside tmux (the timer, launchd, the
+# shutdown), where that variable isn't set. The decoy is the default ~/.claude, with a registry too.
+mkproc 100 1 /w/a 10 /usr/bin/zsh; mkproc 101 100 /w/a 5000 claude
+mkproc 200 1 /w/b 10 /usr/bin/zsh; mkproc 201 200 /w/b 5100 claude --resume $S2 --model opus                 # then /clear: S3
+mkproc 300 1 /w/c 10 /usr/bin/zsh; mkproc 301 300 /w/c 5200 claude                                          # registered in ~/.claude
+mkproc 400 1 /w/d 10 /usr/bin/zsh; mkproc 401 400 /w/d 5300 claude --resume $S4                             # at a prompt
+mkproc 500 1 /w/e 10 /usr/bin/zsh; mkproc 501 500 /w/e 5400 claude --resume $S1                             # at a prompt, open in pane 0
+CLAUDE_CONFIG_DIR=$D/elsewhere claude_registry 101 $S1 5000 name=devops
+CLAUDE_CONFIG_DIR=$D/elsewhere claude_registry 201 $S3 5100
+: > "$D/elsewhere/projects/-w/$S4.jsonl"
+CLAUDE_CONFIG_DIR=$D/home/.claude claude_registry 101 $S8 1
+CLAUDE_CONFIG_DIR=$D/home/.claude claude_registry 301 $S5 5200
+pane 0 100 "claude"; pane 1 200 "claude --resume $S2 --model opus"; pane 2 300 "claude"
+pane 3 400 "claude --resume $S4"; pane 4 500 "claude --resume $S1"
+TMUX_ENV=CLAUDE_CONFIG_DIR=$D/elsewhere
+(unset CLAUDE_CONFIG_DIR; HOME=$D/home; run; declare -p GOT > "$D/got"); source "$D/got"
+check "claude, tmux's CLAUDE_CONFIG_DIR: exact id and name" "TMUX_RESTORE=1 claude --resume $S1 --name devops" "${GOT[0]}"
+check "claude, tmux's CLAUDE_CONFIG_DIR: follows /clear"    "TMUX_RESTORE=1 claude --resume $S3 --model opus"  "${GOT[1]}"
+check "claude, tmux's CLAUDE_CONFIG_DIR: one in ~/.claude"  "TMUX_RESTORE=1 claude --resume $S5"               "${GOT[2]}"
+check "claude, tmux's CLAUDE_CONFIG_DIR: at a prompt"       "TMUX_RESTORE=1 claude --resume $S4"               "${GOT[3]}"
+check "claude, tmux's CLAUDE_CONFIG_DIR: id open elsewhere" "TMUX_RESTORE=1 print -rz -- 'claude --resume $S1'" "${GOT[4]}"
+TMUX_ENV=""
+
+reset # the same, with the variable only in that Claude's own environment (read on Linux)
+mkproc 100 1 /w/a 10 /usr/bin/zsh; ENVIRON="A=1 CLAUDE_CONFIG_DIR=$D/elsewhere" mkproc 101 100 /w/a 5000 claude
+CLAUDE_CONFIG_DIR=$D/elsewhere claude_registry 101 $S1 5000
+pane 0 100 "claude"
+(unset CLAUDE_CONFIG_DIR; HOME=$D/home; run; declare -p GOT > "$D/got"); source "$D/got"
+check "claude, its own CLAUDE_CONFIG_DIR: exact id" "TMUX_RESTORE=1 claude --resume $S1" "${GOT[0]}"
 
 reset # one conversation open in two panes: an exact adapter restores both
 mkproc 100 1 /w/a 10 /usr/bin/zsh; mkproc 101 100 /w/a 5000 claude; claude_registry 101 $S1 5000

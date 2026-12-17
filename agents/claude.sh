@@ -2,7 +2,7 @@
 # Claude Code (https://claude.com/claude-code)
 #
 # Reopens the exact conversation. Claude Code registers each running session in
-# ~/.claude/sessions/<pid>.json together with the process start time, so a recycled pid can't
+# ~/.claude/sessions/<pid>.json (see claude_dirs) together with the process start time, so a recycled pid can't
 # match, and the entry follows /clear: the pane gets the conversation it was actually in.
 
 # Claude Code's flags by what they take (claude --help, v2.1.332), so a value isn't mistaken for
@@ -15,7 +15,20 @@ claude_bool_flags="--allow-dangerously-skip-permissions --ax-screen-reader --bg 
 # Flags that pick or start a conversation; replaced by --resume <id>.
 claude_drop_flags="-c --continue -r --resume --session-id --fork-session --from-pr --teleport"
 
-claude_dir() { printf '%s' "${CLAUDE_CONFIG_DIR:-$HOME/.claude}"; }
+# claude_dirs PID: where process PID may keep its files (CLAUDE_CONFIG_DIR, ~/.claude by default),
+# likeliest first, one per line. The save's own environment isn't enough: the timer, launchd and
+# the shutdown save run outside tmux, without a variable set in tmux.conf. So: the process's own
+# (read on Linux only), tmux's, the save's, the default. A wrong one does no harm: an entry of the
+# registry counts only with the process's start time.
+claude_dirs() {
+	local dir
+	dir=$(proc_env "$1" CLAUDE_CONFIG_DIR)
+	[[ -n $dir ]] && printf '%s\n' "$dir"
+	dir=$(tmux show-environment -g CLAUDE_CONFIG_DIR 2> /dev/null)
+	[[ $dir == CLAUDE_CONFIG_DIR=?* ]] && printf '%s\n' "${dir#*=}"
+	[[ -n ${CLAUDE_CONFIG_DIR:-} ]] && printf '%s\n' "$CLAUDE_CONFIG_DIR"
+	printf '%s\n' "$HOME/.claude"
+}
 
 claude_exact=1 # the registry says which conversation each process has open
 claude_match() {
@@ -36,17 +49,25 @@ claude_restart() {
 	printf ' %q' "${ARGV[@]}"
 }
 
+# claude_entry PID: the registry's file for process PID. It must be the process that wrote it, not
+# an earlier one with the same pid (after a reboot, say): its start time is a clock-tick count on
+# Linux, a date on macOS (compared with single spaces).
+claude_entry() {
+	local dir start now
+	local -a words
+	now=$(proc_start "$1") && [[ -n $now ]] || return 1
+	while IFS= read -r dir; do
+		start=$(jq -r 'select(.kind == "interactive") | .procStart' "$dir/sessions/$1.json" 2> /dev/null)
+		read -ra words <<< "$start"
+		[[ "${words[*]}" == "$now" ]] && { printf '%s\n' "$dir/sessions/$1.json"; return 0; }
+	done < <(claude_dirs "$1")
+	return 1
+}
+
 # claude_registered PID: the conversation the registry says process PID has open.
 claude_registered() {
-	local sid start
-	read -r sid start < <(jq -r 'select(.kind == "interactive") | "\(.sessionId) \(.procStart)"' \
-		"$(claude_dir)/sessions/$1.json" 2> /dev/null)
-	is_uuid "$sid" || return 1
-	# The process that wrote it, not an earlier one with the same pid (after a reboot, say): its
-	# start time is a clock-tick count on Linux, a date on macOS (compared with single spaces).
-	local -a words
-	read -ra words <<< "$start"
-	[[ -n $start && "${words[*]}" == "$(proc_start "$1")" ]] || return 1
+	local entry sid
+	entry=$(claude_entry "$1") && sid=$(jq -r '.sessionId' "$entry" 2> /dev/null) && is_uuid "$sid" || return 1
 	printf '%s\n' "$sid"
 }
 
@@ -57,7 +78,7 @@ claude_session() {
 	# conversation (--resume <id>, --session-id <id>), that's the one, unless another claude has it
 	# open already.
 	proc_args "$1" || return 1
-	local i arg id="" f pid
+	local i arg id="" dir f pid
 	for ((i = 0; i < ${#ARGV[@]}; i++)); do
 		arg=${ARGV[i]}
 		case $arg in
@@ -68,25 +89,29 @@ claude_session() {
 		esac
 	done
 	[[ -n $id ]] || return 1
-	for f in "$(claude_dir)"/sessions/*.json; do
-		[[ -e $f ]] || continue
-		pid=${f##*/} pid=${pid%.json}
-		[[ $pid != "$1" && $(claude_registered "$pid") == "$id" ]] && return 1
-	done
+	while IFS= read -r dir; do
+		for f in "$dir"/sessions/*.json; do
+			[[ -e $f ]] || continue
+			pid=${f##*/} pid=${pid%.json}
+			[[ $pid != "$1" && $(claude_registered "$pid") == "$id" ]] && return 1
+		done
+	done < <(claude_dirs "$1")
 	printf '%s\n' "$id"
 }
 
 claude_resume() {
-	local pid=$1 id=$2 flag=--resume
+	local pid=$1 id=$2 flag=--session-id dir
 	is_uuid "$id" || return 1
 	# Before anything is typed there's no transcript to resume: start a session with that id.
-	compgen -G "$(claude_dir)/projects/*/$id.jsonl" > /dev/null || flag=--session-id
+	while IFS= read -r dir; do
+		compgen -G "$dir/projects/*/$id.jsonl" > /dev/null && flag=--resume
+	done < <(claude_dirs "$pid")
 	proc_args "$pid" || return 1
 	local kept name
 	kept=$(keep_flags claude "${ARGV[@]}")
 	# The session's name is how other sessions address it; a resumed session gets a new one unless
 	# it's given. Keep the one the registry has, unless a flag already names it.
-	name=$(jq -r --arg id "$id" 'select(.sessionId == $id) | .name // empty' "$(claude_dir)/sessions/$pid.json" 2> /dev/null)
+	name=$(jq -r --arg id "$id" 'select(.sessionId == $id) | .name // empty' "$(claude_entry "$pid")" 2> /dev/null)
 	if [[ -n $name && "$kept " != *" -n "* && "$kept " != *" --name "* && $kept != *" --name="* ]]; then
 		kept+=" --name $(printf '%q' "$name")"
 	fi
@@ -97,7 +122,9 @@ claude_resume() {
 # entry for this process hasn't opened a conversation (see claude_session): --continue would open
 # whichever was last in the folder, maybe one another pane has. That one is typed instead.
 claude_continue() {
-	[[ -d $(claude_dir)/sessions ]] && return 1
+	local dir
+	IFS= read -r dir < <(claude_dirs "$1")
+	[[ -d $dir/sessions ]] && return 1
 	proc_args "$1" || return 1
 	printf 'claude --continue%s' "$(keep_flags claude "${ARGV[@]}")"
 }

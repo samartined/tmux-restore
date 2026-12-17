@@ -5,12 +5,17 @@ started with. The initial prompt is never sent again.
 
 | Agent | How tmux-restore finds the conversation | Restored as | Verified with |
 |---|---|---|---|
-| [Claude Code](https://claude.com/claude-code) | Claude Code's registry of running sessions (`~/.claude/sessions/<pid>.json`), when its start time is the process's (not an earlier one's with the same pid). Exact, and it follows `/clear`. | `claude --resume <id> <flags>` | 2.1.316 |
+| [Claude Code](https://claude.com/claude-code) | Claude Code's registry of running sessions (`~/.claude/sessions/<pid>.json`), when its start time is the process's (not an earlier one's with the same pid). Exact, and it follows `/clear`. With `CLAUDE_CONFIG_DIR`, the registry there (see below). | `claude --resume <id> <flags>` | 2.1.316 |
 | [Codex CLI](https://github.com/openai/codex) | The rollout file Codex keeps open (`~/.codex/sessions/…/rollout-…-<id>.jsonl`). Exact. | `codex resume <id> -C <dir> <flags>` | 0.134.0 |
 | [Gemini CLI](https://github.com/google-gemini/gemini-cli) | The newest session of the pane's project that started after the agent did and that you typed in. | `gemini --resume <id> <flags>` | 0.66.0 |
 | [opencode](https://opencode.ai) | The newest session in the agent's directory updated after it started. | `opencode -s <id> <flags>`, or `opencode mini -s <id> <flags>` | 1.18.32, 2.2.6 |
 | [pi](https://github.com/badlogic/pi-mono) | The newest session file in the agent's directory written after it started. | `pi --session <file>` | 0.55.0 |
 | [ai-memory](https://github.com/akitaonrails/ai-memory) | The harness child it launches (`ai-memory run opencode`, `... claude`, ...); delegates to that harness's adapter. | `ai-memory run <harness> <same resume command>` | 3.4.3, with opencode and Claude Code |
+
+**Claude Code's files elsewhere.** With `CLAUDE_CONFIG_DIR` set in `tmux.conf`
+(`set-environment -g`), every save looks there, the background ones too (the timer, launchd, the
+shutdown), which run outside tmux. Set for one `claude` only, it's found on Linux, but the
+restored command doesn't set it again.
 
 **Wrappers.** A pane running `ai-memory run <harness>` is recognized: the adapter finds the harness
 child and wraps its resume command in `ai-memory run <harness> ...`, so ai-memory's hooks and MCP
