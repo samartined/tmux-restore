@@ -10,11 +10,14 @@ mkdir -p "$D/bin" "$D/home/dev/x"
 H=$D/home
 cat > "$D/bin/tmux" <<EOF
 #!/usr/bin/env bash
-case "\$1" in
+cmd=\$1 pane=""
+for a in "\$@"; do [[ \$prev == -t ]] && pane=\$a; prev=\$a; done
+case "\$cmd" in
 list-panes) if [[ \$* == *@tmux-restore-typer* ]]; then cat "$D/typers" 2> /dev/null; else cat "$D/panes"; fi ;;
-capture-pane) cat "$D/screen\${4}" ;;
+capture-pane) cat "$D/screen\$pane" ;;
+set-option) echo "\$4" > "$D/watcher" ;;
 display-message) echo "session\${4}" ;;
-show-option) [[ \$3 == @tmux-restore-trust-home ]] && cat "$D/option" 2> /dev/null ;;
+show-option) [[ \$3 == @tmux-restore-trust-watcher ]] && cat "$D/watcher"; [[ \$3 == @tmux-restore-trust-home ]] && cat "$D/option" 2> /dev/null ;;
 send-keys)
 	echo "\$3 \$4" >> "$D/keys"
 	if [[ \$4 == Down && -e "$D/slow\$3" ]]; then # a busy machine: the menu moves later
@@ -32,8 +35,9 @@ chmod +x "$D/bin/tmux"
 printf '#!/bin/sh\nexit 1\n' > "$D/bin/pgrep"
 printf '#!/bin/sh\ncat "%s/args$4" 2> /dev/null\n' "$D" > "$D/bin/ps"
 chmod +x "$D/bin/pgrep" "$D/bin/ps"
-for p in 101 102 103 104 105 106 107 110; do echo "claude --resume 1111-2222 --name x" > "$D/args$p"; done
+for p in 101 102 103 104 105 106 107 110 112 113; do echo "claude --resume 1111-2222 --name x" > "$D/args$p"; done
 echo "claude --continue --remote-control" > "$D/args108"
+echo "-zsh" > "$D/args111"
 pass=0 fail=0
 check() { if [[ $2 == "$3" ]]; then pass=$((pass + 1)); else fail=$((fail + 1)); printf 'FAIL %s\n  want: [%s]\n  got:  [%s]\n' "$1" "$2" "$3"; fi; }
 # prompt FOLDER [HEADER] [NOTE]: the workspace-trust prompt as Claude Code shows it
@@ -49,8 +53,12 @@ prompt "$H/dev/x" "" "" > "$D/screen%2"                      # another folder: l
 prompt "$H" "Adding a new directory:" > "$D/screen%3"        # another prompt: left alone
 prompt "$H" > "$D/screen%4"; : > "$D/stuck%4"                # the menu doesn't move: no Enter
 printf '%s\n' "claude is ready" > "$D/screen%5"              # no prompt at all
-printf '%%1\t%s\t101\n%%2\t%s\t102\n%%3\t%s\t103\n%%4\t%s\t104\n%%5\t%s\t105\n%%6\t%s\t106\n%%7\t%s\t107\n%%8\t%s\t108\n%%10\t%s\t110\n' \
-	"$H" "$H/dev/x" "$H" "$H" "$H" "$H/dev/x" "$H" "$H" "$H" > "$D/panes"
+printf '%%1\t%s\t101\n%%2\t%s\t102\n%%3\t%s\t103\n%%4\t%s\t104\n%%5\t%s\t105\n%%6\t%s\t106\n%%7\t%s\t107\n%%8\t%s\t108\n%%10\t%s\t110\n%%11\t%s\t111\n%%12\t%s\t112\n%%13\t%s\t113\n' \
+	"$H" "$H/dev/x" "$H" "$H" "$H" "$H/dev/x" "$H" "$H" "$H" "$H" "$H" "$H" > "$D/panes"
+# a prompt put back by the restore, with the pane's saved contents: not one to answer
+prompt "$H" > "$D/screen%11"                                 # claude isn't running yet
+{ prompt "$H"; echo "~ TMUX_RESTORE=1 claude --resume 1111-2222 --name x"; } > "$D/screen%12" # just started
+{ prompt "$H"; echo "❯ "; } > "$D/screen%13"                 # running, past the prompt
 prompt "$H" > "$D/screen%10"; : > "$D/slow%10"               # the menu moves late: answered
 # 80 columns with no client attached: Claude Code wraps the note across two lines
 p=$(prompt "$H"); printf '%s\n' "${p/ This is your home folder,/ This is your$'\n' home folder,}" > "$D/screen%7"
@@ -73,6 +81,9 @@ check "no prompt: nothing sent" "" "$(grep '^%5 ' "$D/keys")"
 check "home prompt in a pane working elsewhere: left alone" "" "$(grep '^%6 ' "$D/keys")"
 check "wrapped prompt (80 columns): answered Yes" "%7 Down"$'\n'"%7 Enter" "$(grep '^%7 ' "$D/keys")"
 check "claude --continue: left alone" "" "$(grep '^%8 ' "$D/keys")"
+check "old prompt, claude not running yet: nothing sent" "" "$(grep '^%11 ' "$D/keys")"
+check "old prompt above the typed command: nothing sent" "" "$(grep '^%12 ' "$D/keys")"
+check "old prompt above Claude Code's own: nothing sent" "" "$(grep '^%13 ' "$D/keys")"
 check "logged: --continue left alone" 1 "$(grep -c "session%8 .*%8 .*left alone: its claude" "$D/state/tmux-restore/trust.log")"
 check "logged: accepted" 1 "$(grep -c "session%1 .*%1 .*trusted $H" "$D/state/tmux-restore/trust.log")"
 check "logged: left alone" 1 "$(grep -c "session%4 .*%4 .*left alone" "$D/state/tmux-restore/trust.log")"

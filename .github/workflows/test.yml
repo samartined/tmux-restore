@@ -30,6 +30,7 @@ jobs:
       - run: tests/save-now-unit.sh
       - run: tests/pre-restore-unit.sh
       - run: tests/trust-home-unit.sh
+      - run: tests/trust-home-live.sh
 
   restore:
     runs-on: ubuntu-latest
@@ -93,6 +94,8 @@ jobs:
         run: tests/pre-restore-unit.sh
       - if: success() || failure() # run every check, to see them all
         run: tests/trust-home-unit.sh
+      - if: success() || failure() # run every check, to see them all
+        run: tests/trust-home-live.sh
       - if: success() || failure() # run every check, to see them all
         run: tests/empty-save-restore.sh
       - if: success() || failure() # run every check, to see them all
