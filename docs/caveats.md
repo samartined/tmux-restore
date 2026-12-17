@@ -148,11 +148,21 @@ that list existed isn't there, so it comes back without Remote Control, and with
 `/remote-control` in it once: that adds it to the list, and it comes back by itself from then on.
 
 **Starting tmux over SSH on macOS.** Claude Code keeps its sign-in in the macOS Keychain, which an
-SSH login can't read while it's locked. Started that way, the conversations come back, but they may
-come back without Remote Control. Run `security unlock-keychain` first, then `tmux`; it asks for
-your Mac password. Unlock it before a `/login` over SSH too: with the Keychain locked, the new
-sign-in was seen going to a file, `.credentials.json` in Claude Code's folder, instead. Not tested:
-whether one unlock lasts for hours, or through a later screen lock.
+SSH login finds locked. Started that way, the conversations come back, but they may come back
+without Remote Control. Run `security unlock-keychain` first, then `tmux`; it asks for your Mac
+password. Unlock it before a `/login` over SSH too: with the Keychain locked, the new sign-in was
+seen going to a file, `.credentials.json` in Claude Code's folder, instead. Not tested: whether one
+unlock lasts for hours, or through a later screen lock.
+
+To have `tmux` do it, install with `TMUX_RESTORE_SSH_KEYCHAIN=1`. It adds a block to `~/.zshrc`
+(the original is kept as `.zshrc.before-tmux-restore`) that loads
+[`scripts/ssh-keychain.sh`](../scripts/ssh-keychain.sh); with bash, source that file from
+`~/.bashrc` yourself. Then `tmux`, `tmux new` or `tmux attach`, typed over SSH with no server running
+and the Keychain locked, asks for your Mac password first, and starts nothing if it's wrong or you
+cancel (`command tmux` starts it anyway). macOS's `security` reads the password, every time:
+tmux-restore never sees or keeps it. Anything else is left as it is: at the Mac itself, inside tmux,
+in scripts, with `-L`, `-S` or `-f`, and with a server running. `ssh host -t tmux` doesn't read
+`~/.zshrc`, so it isn't covered. `--uninstall` removes the block.
 
 **One tmux server, on the default socket.** The 5-minute save and the save at shutdown run
 `tmux` outside tmux, so they reach the server on the default socket. A server started with

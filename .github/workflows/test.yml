@@ -31,6 +31,7 @@ jobs:
       - run: tests/pre-restore-unit.sh
       - run: tests/trust-home-unit.sh
       - run: tests/trust-home-live.sh
+      - run: tests/ssh-keychain-unit.sh
 
   restore:
     runs-on: ubuntu-latest
@@ -96,6 +97,8 @@ jobs:
         run: tests/trust-home-unit.sh
       - if: success() || failure() # run every check, to see them all
         run: tests/trust-home-live.sh
+      - if: success() || failure() # run every check, to see them all
+        run: tests/ssh-keychain-unit.sh
       - if: success() || failure() # run every check, to see them all
         run: tests/empty-save-restore.sh
       - if: success() || failure() # run every check, to see them all

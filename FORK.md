@@ -24,6 +24,7 @@ agent can follow it step by step.
 | An agent flag tmux-restore doesn't know keeps its value when the command has a `--`; without one, Claude Code comes back typed instead of run | Claude Code's `--channels` isn't in `--help`: its value was taken for the initial prompt and dropped, and the restored Claude Code exited with "argument missing" | Not proposed yet |
 | Claude Code's files are looked for where tmux and that Claude say (`CLAUDE_CONFIG_DIR`), not only where the save's own environment does | The saves made outside tmux (the timer, launchd, the shutdown) don't have a variable set in `tmux.conf`: they looked in `~/.claude`, so a conversation came back typed, with no id, or as one it had left with `/clear` | Not proposed yet |
 | Claude Code's home-folder trust prompt is answered in a window too small to show all of it, by one watcher at a time, and one left unanswered is logged | tmux started from a phone (32x20): the line that names the folder was above the screen, so the prompt wasn't recognized, and the session waited, out of reach of the app, until somebody opened it. A watcher also outlived its tmux server and went on in the next one | Fork only |
+| On macOS, `tmux` typed over SSH opens the Keychain before it starts a server (opt-in: `TMUX_RESTORE_SSH_KEYCHAIN=1`) | Claude Code's sign-in is in the Keychain, locked for an SSH login: every conversation came back, but without Remote Control | Fork only |
 | A second tmux server (`tmux -L scratch`) neither restores nor saves while another one runs; the default socket's gives way only to one that has restored | tmux-continuum looks for processes named `tmux` and misses `/usr/bin/tmux`, as systemd starts it: every agent's conversation opened twice, and the second server could save over the first one's saves | Not proposed yet |
 | The shutdown-save unit (`tmux-restore.service`) stops restarting after 5 failures in 5 minutes | With `Restart=on-failure` and no limit, a unit that kept failing restarted for days without anyone noticing; a failed unit can be watched | Not proposed yet |
 | The save folder is made 700 before the first save, and the saves 600 after every save | Every pane's command line and screen were readable by others until the hook first ran, and the files always | Not proposed yet |
@@ -36,6 +37,7 @@ agent can follow it step by step.
 
 | Tag | Upstream base | Notes |
 |---|---|---|
+| `fork.19` | `94c8488` | macOS, opt-in: `tmux` over SSH opens the Keychain before it starts, so that Claude Code comes back signed in |
 | `fork.18` | `94c8488` | The home-folder trust prompt is answered in a small window too (tmux started from a phone); a prompt left unanswered is logged |
 | `fork.17` | `94c8488` | With `CLAUDE_CONFIG_DIR` set in `tmux.conf`, the saves made outside tmux (timer, launchd, shutdown) keep each Claude Code's conversation |
 | `fork.16` | `94c8488` | The home-folder trust prompt is answered even when its menu takes a while to move; a second tmux server doesn't restore or save everything again |

@@ -25,6 +25,10 @@ RESTORE_REF=${TMUX_RESTORE_REF:-}
 # TMUX_RESTORE_TRUST_HOME=1: after a restore, answer Claude Code's home-folder trust prompt in the
 # restored panes (@tmux-restore-trust-home, scripts/trust-home.sh). Off unless asked for.
 TRUST_HOME=${TMUX_RESTORE_TRUST_HOME:-}
+# TMUX_RESTORE_SSH_KEYCHAIN=1 (macOS): add a block to ~/.zshrc so that `tmux` over SSH opens the
+# Keychain before it starts a server (scripts/ssh-keychain.sh). Off unless asked for; once there,
+# it stays until --uninstall.
+SSH_KEYCHAIN=${TMUX_RESTORE_SSH_KEYCHAIN:-}
 RESURRECT_URL=https://github.com/andrewboldi/tmux-resurrect
 RESURRECT_BRANCH=fix-concurrent-restore
 BEGIN="# >>> tmux-restore >>>"
@@ -278,6 +282,43 @@ edit_conf() {
 	say "Updated $CONF"
 }
 
+# The .zshrc zsh reads.
+zshrc() { echo "${ZDOTDIR:-$HOME}/.zshrc"; }
+
+edit_zshrc() {
+	local rc tmp script
+	[ "$SSH_KEYCHAIN" = 1 ] || return 0
+	if [ "$(uname -s)" != Darwin ]; then
+		warn "TMUX_RESTORE_SSH_KEYCHAIN works only on macOS: nothing to do here"
+		return 0
+	fi
+	rc=$(zshrc)
+	script=$PLUGINS/tmux-restore/scripts/ssh-keychain.sh
+	tmp=$(mktemp)
+	touch "$rc"
+	{ strip_block < "$rc"; printf '%s\n' "$BEGIN" "[ -r \"$script\" ] && . \"$script\"" "$END"; } > "$tmp"
+	if same_file "$tmp" "$rc"; then
+		rm -f "$tmp"
+		return 0
+	fi
+	[ -s "$rc" ] && ! [ -e "$rc.before-tmux-restore" ] && cp "$rc" "$rc.before-tmux-restore"
+	cat "$tmp" > "$rc"
+	rm -f "$tmp"
+	say "Updated $rc: tmux over SSH opens the Keychain before it starts (in new shells)"
+}
+
+# For --uninstall
+remove_zshrc() {
+	local rc tmp
+	rc=$(zshrc)
+	grep -qxF "$BEGIN" "$rc" 2> /dev/null || return 0
+	tmp=$(mktemp)
+	strip_block < "$rc" > "$tmp"
+	cat "$tmp" > "$rc"
+	rm -f "$tmp"
+	say "Removed tmux-restore from $rc"
+}
+
 # launchd_env: sets LAUNCHD_PATH and LAUNCHD_LANG for the LaunchAgents. launchd's environment has
 # no UTF-8 locale, and in the C locale tmux turns the tabs in tmux-resurrect's output into "_",
 # which leaves the save empty; and its default PATH lacks Homebrew.
@@ -479,6 +520,7 @@ uninstall() {
 		strip_block < "$CONF" > "$tmp"
 		if same_file "$tmp" "$CONF"; then rm -f "$tmp"; else cat "$tmp" > "$CONF" && rm -f "$tmp" && say "Removed tmux-restore from $CONF"; fi
 	fi
+	remove_zshrc
 	if [ -e "$HOME/Library/LaunchAgents/$LABEL.plist" ]; then
 		launchctl bootout "gui/$(id -u)/$LABEL" 2> /dev/null || true
 		rm -f "$HOME/Library/LaunchAgents/$LABEL.plist"
@@ -551,6 +593,7 @@ main() {
 	PLUGINS=$(plugins_dir)
 	install_plugins
 	edit_conf
+	edit_zshrc
 	[ -n "$BOOT" ] && enable_boot
 	install_service
 	load_into_tmux
@@ -558,5 +601,5 @@ main() {
 	say "Try it: save with prefix + Ctrl-s, run 'tmux kill-server', then start tmux again."
 }
 
-# tests/install-linger.sh sources this file for its functions.
+# tests/install-linger.sh and others source this file for its functions.
 if [ -z "${TMUX_RESTORE_INSTALL_LIB:-}" ]; then main "$@"; fi
