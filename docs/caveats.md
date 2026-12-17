@@ -147,6 +147,13 @@ Remote Control back on in a resumed conversation that is in their own list,
 that list existed isn't there, so it comes back without Remote Control, and without a message. Run
 `/remote-control` in it once: that adds it to the list, and it comes back by itself from then on.
 
+**Starting tmux over SSH on macOS.** Claude Code keeps its sign-in in the macOS Keychain, which an
+SSH login can't read while it's locked. Started that way, the conversations come back, but they may
+come back without Remote Control. Run `security unlock-keychain` first, then `tmux`; it asks for
+your Mac password. Unlock it before a `/login` over SSH too: with the Keychain locked, the new
+sign-in was seen going to a file, `.credentials.json` in Claude Code's folder, instead. Not tested:
+whether one unlock lasts for hours, or through a later screen lock.
+
 **One tmux server, on the default socket.** The 5-minute save and the save at shutdown run
 `tmux` outside tmux, so they reach the server on the default socket. A server started with
 `-L`/`-S`, or with `TMUX_TMPDIR` set in your shell only, isn't saved by them. When another server
