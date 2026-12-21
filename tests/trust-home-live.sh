@@ -23,6 +23,12 @@ cat > "$D/bin/text" <<'EOS'
 #!/usr/bin/env bash
 no="❯" yes=" "
 [[ $2 == yes ]] && no=" " yes="❯"
+if [[ ${NEW:-} == 1 ]]; then # as Claude Code 2.1.353 words it
+	[[ $1 == - ]] || printf '%s\n' "────────────────────────────────" " Trust this folder?" "" " $1" ""
+	printf '%s\n' " This is your home folder, so" " Yes lasts for this session" " only." " Files here can run code" " without asking." " Learn more" "" \
+		" $no No, exit" " $yes Yes, I trust this folder" "" " enter to confirm · esc to" " cancel"
+	exit 0
+fi
 [[ $1 == - ]] || printf '%s\n' "────────────────────────────────" " Accessing workspace:" " $1"
 printf '%s\n' " Quick safety check: Is this a" " project you created or one you" " trust? (Like your own code, a" \
 	" well-known open source" " project, or work from your" " team). If not, take a moment" " to review what's in this" " folder first." \
@@ -94,6 +100,19 @@ check "both on the alternate screen" "1 1" "$("$TMUX_BIN" display -p -t alt '#{a
 watch
 check "alternate screen, folder in the Folder line: answered Yes" "alt yes" "$(until_answer alt)"
 check "alternate screen, only an old prompt names the folder: left alone" "" "$(until_answer altold 20)"
+kill $watcher 2> /dev/null
+
+# Claude Code 2.1.353's wording ("Trust this folder?", no Folder line), in a small window and in a
+# window where it fits
+start 32 20
+pane new353 "NEW=1 '$D/bin/claude' --resume new353 '$H'"
+pane other353 "NEW=1 '$D/bin/claude' --resume other353 '$D/other'"
+W=48 HGT=24
+pane wide353 "NEW=1 '$D/bin/claude' --resume wide353 '$H'"
+watch 12
+check "2.1.353's wording, 32x20: answered Yes" "new353 yes" "$(until_answer new353)"
+check "2.1.353's wording, 48x24: answered Yes" "wide353 yes" "$(until_answer wide353)"
+check "2.1.353's wording, another folder: left alone" "" "$(until_answer other353 10)"
 kill $watcher 2> /dev/null
 
 # One watcher at a time: a new restore's takes over, and a server's doesn't outlive it (pane ids

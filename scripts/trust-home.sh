@@ -26,8 +26,9 @@ flat() {
 }
 
 # home_prompt PANE no|yes: PANE waits at the trust prompt for $HOME, with "No, exit" or "Yes, I
-# trust this folder" selected. In a small window (a phone's) the prompt doesn't fit and its first
-# lines, the ones that name the folder, are above the screen: those are read from the history. The
+# trust this folder" selected, in the wording of Claude Code before 2.1.353 or after. In a small
+# window (a phone's) the prompt doesn't fit and its first lines, the ones that name the folder, are
+# above the screen: those are read from the history. The
 # menu has to be on the screen, with nothing after it that comes once the prompt is gone (the
 # command typed at a restore, Claude Code's own "❯"), and the folder is the last one named, so that
 # an older prompt, still there or put back by the restore, doesn't speak for this one.
@@ -42,7 +43,13 @@ home_prompt() {
 		prompt=$(flat "$(tmux capture-pane -p -J -S -200 -t "$1" 2> /dev/null)")
 	fi
 	all=$prompt
-	prompt=${all##*Accessing workspace: }
+	# Its heading, the last one shown: "Accessing workspace:" before Claude Code 2.1.353, "Trust this
+	# folder?" from then on. The folder comes right after it.
+	local heading rest
+	for heading in "Accessing workspace: " "Trust this folder? "; do
+		rest=${all##*"$heading"}
+		[[ $rest != "$all" && ${#rest} -lt ${#prompt} ]] && prompt=$rest
+	done
 	[[ $prompt == *"This is your home folder"*"$menu"* ]] || return 1
 	after=${prompt##*"$menu"}
 	[[ $after != *"❯"* && $after != *"TMUX_RESTORE=1"* ]] || return 1

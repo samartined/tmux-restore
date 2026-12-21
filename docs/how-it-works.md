@@ -224,7 +224,8 @@ Claude Code never saves trust for the home folder, so a session working in `$HOM
 trust prompt after every restore. With `@tmux-restore-trust-home` on, resurrect's
 post-restore-all hook ([`scripts/post-restore.sh`](../scripts/post-restore.sh)) starts
 [`scripts/trust-home.sh`](../scripts/trust-home.sh) in the background. For 2 minutes it looks at
-the panes working in `$HOME`; one that shows exactly the trust prompt for `$HOME`, with "No, exit"
+the panes working in `$HOME`; one that shows exactly the trust prompt for `$HOME` (headed "Accessing
+workspace:" before Claude Code 2.1.353, "Trust this folder?" from then on), with "No, exit"
 selected, and runs a `claude --resume <id>` (or `--session-id <id>`), gets Down, and once "Yes, I
 trust this folder" is selected, Enter. With many sessions starting at once the menu can take a
 while to move, so it waits up to 30 seconds for that, and never sends a second Down. It reads the screen with line breaks and runs of spaces

@@ -35,7 +35,7 @@ chmod +x "$D/bin/tmux"
 printf '#!/bin/sh\nexit 1\n' > "$D/bin/pgrep"
 printf '#!/bin/sh\ncat "%s/args$4" 2> /dev/null\n' "$D" > "$D/bin/ps"
 chmod +x "$D/bin/pgrep" "$D/bin/ps"
-for p in 101 102 103 104 105 106 107 110 112 113; do echo "claude --resume 1111-2222 --name x" > "$D/args$p"; done
+for p in 101 102 103 104 105 106 107 110 112 113 114 115 116 117; do echo "claude --resume 1111-2222 --name x" > "$D/args$p"; done
 echo "claude --continue --remote-control" > "$D/args108"
 echo "-zsh" > "$D/args111"
 pass=0 fail=0
@@ -48,13 +48,22 @@ prompt() {
 		" Claude Code'll be able to read, edit, and execute files here.${3- This is your home folder, so Yes lasts for this session only.}" "" \
 		" Security guide" "" " ❯ No, exit" "   Yes, I trust this folder" "" " Enter to confirm · Esc to cancel"
 }
+# prompt353 FOLDER: the same prompt as Claude Code 2.1.353 shows it
+prompt353() {
+	printf '%s\n' "────────" " Trust this folder?" "" " $1" "" " This is your home folder, so Yes lasts for this session only." \
+		" Files here can run code without asking." " Learn more" "" " ❯ No, exit" "   Yes, I trust this folder" "" " enter to confirm · esc to cancel"
+}
 prompt "$H" > "$D/screen%1"                                  # the home folder: answered
+prompt353 "$H" > "$D/screen%14"                              # 2.1.353's wording: answered
+prompt353 "$H/dev/x" > "$D/screen%15"                        # 2.1.353's, another folder: left alone
+{ prompt353 "$H/dev/x"; prompt353 "$H"; } > "$D/screen%16"   # an older one above it: the last counts
+p=$(prompt353 "$H"); printf '%s\n' "${p/ This is your home folder, so/ This is your home folder, so$'\n'}" > "$D/screen%17" # wrapped
 prompt "$H/dev/x" "" "" > "$D/screen%2"                      # another folder: left alone
 prompt "$H" "Adding a new directory:" > "$D/screen%3"        # another prompt: left alone
 prompt "$H" > "$D/screen%4"; : > "$D/stuck%4"                # the menu doesn't move: no Enter
 printf '%s\n' "claude is ready" > "$D/screen%5"              # no prompt at all
-printf '%%1\t%s\t101\n%%2\t%s\t102\n%%3\t%s\t103\n%%4\t%s\t104\n%%5\t%s\t105\n%%6\t%s\t106\n%%7\t%s\t107\n%%8\t%s\t108\n%%10\t%s\t110\n%%11\t%s\t111\n%%12\t%s\t112\n%%13\t%s\t113\n' \
-	"$H" "$H/dev/x" "$H" "$H" "$H" "$H/dev/x" "$H" "$H" "$H" "$H" "$H" "$H" > "$D/panes"
+printf '%%1\t%s\t101\n%%2\t%s\t102\n%%3\t%s\t103\n%%4\t%s\t104\n%%5\t%s\t105\n%%6\t%s\t106\n%%7\t%s\t107\n%%8\t%s\t108\n%%10\t%s\t110\n%%11\t%s\t111\n%%12\t%s\t112\n%%13\t%s\t113\n%%14\t%s\t114\n%%15\t%s\t115\n%%16\t%s\t116\n%%17\t%s\t117\n' \
+	"$H" "$H/dev/x" "$H" "$H" "$H" "$H/dev/x" "$H" "$H" "$H" "$H" "$H" "$H" "$H" "$H" "$H" "$H" > "$D/panes"
 # a prompt put back by the restore, with the pane's saved contents: not one to answer
 prompt "$H" > "$D/screen%11"                                 # claude isn't running yet
 { prompt "$H"; echo "~ TMUX_RESTORE=1 claude --resume 1111-2222 --name x"; } > "$D/screen%12" # just started
@@ -66,10 +75,10 @@ prompt "$H" > "$D/screen%8"                                  # claude --continue
 prompt "$H" > "$D/screen%6"                                  # the prompt, but working elsewhere
 : > "$D/keys"
 # Time enough for a slow machine to go through every pane (macOS took more than 2 seconds), and
-# stopped once the five panes it acts on are logged and a second more has passed
+# stopped once the eight panes it acts on are logged and a second more has passed
 HOME=$H XDG_STATE_HOME=$D/state TMUX_RESTORE_TRUST_SECS=60 TMUX_RESTORE_TRUST_MENU_SECS=5 PATH="$D/bin:$PATH" bash "$here/../scripts/trust-home.sh" &
 watcher=$!
-for _ in $(seq 300); do (($(cat "$D/state/tmux-restore/trust.log" 2> /dev/null | wc -l) >= 5)) && break; sleep 0.1; done
+for _ in $(seq 300); do (($(cat "$D/state/tmux-restore/trust.log" 2> /dev/null | wc -l) >= 8)) && break; sleep 0.1; done
 sleep 1
 kill $watcher 2> /dev/null; wait $watcher 2> /dev/null
 check "home folder prompt: answered Yes" "%1 Down"$'\n'"%1 Enter" "$(grep '^%1 ' "$D/keys")"
@@ -87,7 +96,11 @@ check "old prompt above Claude Code's own: nothing sent" "" "$(grep '^%13 ' "$D/
 check "logged: --continue left alone" 1 "$(grep -c "session%8 .*%8 .*left alone: its claude" "$D/state/tmux-restore/trust.log")"
 check "logged: accepted" 1 "$(grep -c "session%1 .*%1 .*trusted $H" "$D/state/tmux-restore/trust.log")"
 check "logged: left alone" 1 "$(grep -c "session%4 .*%4 .*left alone" "$D/state/tmux-restore/trust.log")"
-check "only those five logged" 5 "$(wc -l < "$D/state/tmux-restore/trust.log" | tr -d ' ')"
+check "2.1.353's wording: answered Yes" "%14 Down"$'\n'"%14 Enter" "$(grep '^%14 ' "$D/keys")"
+check "2.1.353's wording, another folder: left alone" "" "$(grep '^%15 ' "$D/keys")"
+check "2.1.353's wording, under an older prompt for another folder: answered" "%16 Down"$'\n'"%16 Enter" "$(grep '^%16 ' "$D/keys")"
+check "2.1.353's wording, wrapped: answered" "%17 Down"$'\n'"%17 Enter" "$(grep '^%17 ' "$D/keys")"
+check "only those eight logged" 8 "$(wc -l < "$D/state/tmux-restore/trust.log" | tr -d ' ')"
 
 # A command typed late (its shell's startup asked something, answered after a while): it keeps
 # watching while scripts/type-commands.sh still waits to type commands, answers where a command

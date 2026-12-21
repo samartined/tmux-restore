@@ -36,7 +36,7 @@ agent can follow it step by step.
 
 | Tag | Upstream base | Notes |
 |---|---|---|
-| `fork.18` | `94c8488` | The home-folder trust prompt is answered in a small window too (tmux started from a phone); a prompt left unanswered is logged |
+| `fork.18` | `94c8488` | The home-folder trust prompt is answered in a small window too (tmux started from a phone), and in Claude Code 2.1.353's wording ("Trust this folder?"); a prompt left unanswered is logged |
 | `fork.17` | `94c8488` | With `CLAUDE_CONFIG_DIR` set in `tmux.conf`, the saves made outside tmux (timer, launchd, shutdown) keep each Claude Code's conversation |
 | `fork.16` | `94c8488` | The home-folder trust prompt is answered even when its menu takes a while to move; a second tmux server doesn't restore or save everything again |
 | `fork.15` | `94c8488` | Flags tmux-restore doesn't know keep their value before `--` (Claude Code's `--channels`); without `--`, Claude Code comes back typed; `tmux.service` no longer fails after a manual `tmux kill-server` |
@@ -100,7 +100,7 @@ Any `claude` running inside tmux, on the default socket (no `-L`/`-S`), comes ba
 conversation, with its model, effort and other flags, its session name (`--name`) and Remote
 Control on if it was. What to know when a session doesn't come back by itself:
 
-- **Waiting at a trust prompt** ("Accessing workspace" or "Adding a new directory", with
+- **Waiting at a trust prompt** ("Accessing workspace" or, from Claude Code 2.1.353, "Trust this folder?", or "Adding a new directory", with
   "No, exit" selected): the session hasn't started, so it isn't in the Claude app or in
   ListAgents.
   - For the home folder (`$HOME`), Claude Code never saves trust. With
