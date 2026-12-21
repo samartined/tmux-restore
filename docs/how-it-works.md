@@ -224,13 +224,18 @@ Claude Code never saves trust for the home folder, so a session working in `$HOM
 trust prompt after every restore. With `@tmux-restore-trust-home` on, resurrect's
 post-restore-all hook ([`scripts/post-restore.sh`](../scripts/post-restore.sh)) starts
 [`scripts/trust-home.sh`](../scripts/trust-home.sh) in the background. For 2 minutes it looks at
-the panes working in `$HOME`; one that shows exactly the trust prompt for `$HOME`, with "No, exit"
+the panes working in `$HOME`; one that shows exactly the trust prompt for `$HOME` (headed "Accessing
+workspace:" before Claude Code 2.1.353, "Trust this folder?" from then on), with "No, exit"
 selected, and runs a `claude --resume <id>` (or `--session-id <id>`), gets Down, and once "Yes, I
 trust this folder" is selected, Enter. With many sessions starting at once the menu can take a
 while to move, so it waits up to 30 seconds for that, and never sends a second Down. It reads the screen with line breaks and runs of spaces
 made one space, since Claude Code wraps its text to the pane's width (80 columns with no client
-attached). Each answer goes in
-`~/.local/state/tmux-restore/trust.log`. A command can be typed after those 2 minutes, once a
+attached). In a window too small for the whole prompt, such as a phone's, the lines that name the
+folder are above the screen, so it reads those from the pane's history: the last folder named
+there counts, the menu has to be on the screen, and nothing that comes after the prompt may be
+below it, so an older prompt put back by the restore isn't taken for a new one. Each answer goes
+in `~/.local/state/tmux-restore/trust.log`, and so does each trust prompt still waiting when it
+stops. Only the last watcher started in a server goes on (`@tmux-restore-trust-watcher`). A command can be typed after those 2 minutes, once a
 question at shell startup is answered (see [Typing the commands](#typing-the-commands)), so it
 keeps watching, every few seconds, while commands wait to be typed, and answers in a pane for 2
 minutes after a command is typed there (`@tmux-restore-typed`). See [caveats](caveats.md) for why that's safe.
